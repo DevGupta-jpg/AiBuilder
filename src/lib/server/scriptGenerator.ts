@@ -227,10 +227,11 @@ export async function generateScriptWithAI(
     const base = buildScriptFromUserText(options.providedScript, settings);
 
     // Optional: enrich visual prompts via Gemini while keeping the user's exact narration lines
+    const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     if (apiKey) {
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(
             apiKey
           )}`,
           {
@@ -317,9 +318,10 @@ Return ONLY valid JSON:
   ]
 }`;
 
+  const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(
         apiKey
       )}`,
       {

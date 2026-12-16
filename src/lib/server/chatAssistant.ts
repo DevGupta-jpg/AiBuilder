@@ -340,8 +340,9 @@ Return ONLY valid JSON:
   "requestedSeconds": number | null
 }`;
 
+      const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(
           apiKey
         )}`,
         {
