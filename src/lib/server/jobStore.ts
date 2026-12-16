@@ -13,6 +13,7 @@ import {
 } from "./renderer";
 import { planMotionScenes } from "./sceneDirector";
 import { buildMasterAudioTrack } from "./audioMixer";
+import { getRenderOutputPath, getTempWorkRoot } from "./runtimeCapabilities";
 
 const globalForJobs = globalThis as unknown as {
   __aiVideoJobs?: Map<string, VideoProject>;
@@ -115,8 +116,8 @@ export async function runVideoPipeline(
   options?: { providedScript?: string }
 ): Promise<void> {
   let project: VideoProject = { ...initialProject };
-  const workDir = path.join(process.cwd(), ".tmp_renders", project.id);
-  const publicOutPath = path.join(process.cwd(), "public", "renders", `${project.id}.mp4`);
+  const workDir = path.join(getTempWorkRoot(), project.id);
+  const publicOutPath = getRenderOutputPath(project.id);
 
   const update = async (patch: Partial<VideoProject>) => {
     project = {

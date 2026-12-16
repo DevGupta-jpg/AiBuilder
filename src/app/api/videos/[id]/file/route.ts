@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import fsp from "fs/promises";
-import path from "path";
+import { getRenderOutputPath } from "@/lib/server/runtimeCapabilities";
 
 export async function GET(
   req: NextRequest,
@@ -14,7 +14,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid video ID." }, { status: 400 });
   }
 
-  const filePath = path.join(process.cwd(), "public", "renders", `${safeId}.mp4`);
+  const filePath = getRenderOutputPath(safeId);
 
   let stat;
   try {

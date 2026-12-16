@@ -5,6 +5,7 @@ import {
   GenerateVideoRequestSchema,
 } from "@/lib/server/validation";
 import { runVideoPipeline, saveProjectRecord } from "@/lib/server/jobStore";
+import { isFfmpegAvailable } from "@/lib/server/runtimeCapabilities";
 import { VideoProject } from "@/types/video";
 import { detectLanguage, estimateSpeechDurationSec } from "@/lib/languageDetect";
 import { z } from "zod";
@@ -32,6 +33,17 @@ export async function POST(req: NextRequest) {
     const rateError = checkDuplicateOrRateLimit(`${ip}:${prompt.slice(0, 40)}`);
     if (rateError) {
       return NextResponse.json({ error: rateError }, { status: 429 });
+    }
+
+    const hasFfmpeg = await isFfmpegAvailable();
+    if (!hasFfmpeg) {
+      return NextResponse.json(
+        {
+          error:
+            "MP4 video rendering requires FFmpeg & Remotion on the server, which are not available in Vercel's serverless runtime. Script & AI chat work here, and full MP4 rendering runs locally (`npm run dev`) or on a Docker/VPS host (Railway/Render).",
+        },
+        { status: 422 }
+      );
     }
 
     const detectedLang = detectLanguage(providedScript || prompt);
@@ -70,10 +82,15 @@ export async function POST(req: NextRequest) {
     void runVideoPipeline(project, { providedScript });
 
     return NextResponse.json({ project }, { status: 202 });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { error: "Failed to parse video generation request." },
-      { status: 400 }
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to parse video generation request.",
+      },
+      { status: 500 }
     );
   }
 }

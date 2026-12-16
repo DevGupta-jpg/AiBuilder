@@ -75,15 +75,25 @@ function buildVisualPromptFromSentence(
   )}, clean high-contrast lighting, no watermark`;
 }
 
+function cleanScriptText(raw: string): string {
+  return raw
+    .replace(/\*\*|__/g, "")
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
+    .replace(/^(?:शीर्षक|title)\s*:\s*/gim, "")
+    .replace(/^["“”']+|["“”']+$/gm, "")
+    .trim();
+}
+
 export function buildScriptFromUserText(
   userScript: string,
   settings: VideoSettings
 ): GeneratedScriptResult {
-  const detectedLanguage = detectLanguage(userScript);
-  const uncapped = estimateUncappedSpeechDurationSec(userScript, settings.voiceSpeed);
+  const cleanedScript = cleanScriptText(userScript) || userScript.trim();
+  const detectedLanguage = detectLanguage(cleanedScript);
+  const uncapped = estimateUncappedSpeechDurationSec(cleanedScript, settings.voiceSpeed);
   const exceedsLimit = uncapped > STRICT_MAX_DURATION_SEC;
 
-  const sentences = splitIntoMeaningfulSentences(userScript);
+  const sentences = splitIntoMeaningfulSentences(cleanedScript);
   const rawDurations = sentences.map((s) =>
     Math.max(2, estimateSpeechDurationSec(s, settings.voiceSpeed) - 1)
   );

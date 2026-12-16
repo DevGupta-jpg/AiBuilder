@@ -60,6 +60,16 @@ const STARTER_CHIPS = [
   },
 ];
 
+async function safeReadJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return { error: `Server returned an unexpected response (${res.status}).` };
+  }
+}
+
 function renderFormattedText(text: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, idx) => {
@@ -232,8 +242,8 @@ export function ChatWorkspace() {
         try {
           const res = await fetch(`/api/videos/${vid}`);
           if (!res.ok) continue;
-          const data = await res.json();
-          const fresh: VideoProject | undefined = data.project;
+          const data = await safeReadJson(res);
+          const fresh = data.project as VideoProject | undefined;
           if (!fresh) continue;
 
           setConversations((prev) => {
@@ -312,12 +322,16 @@ export function ChatWorkspace() {
       }),
     });
 
-    const data = await res.json();
+    const data = await safeReadJson(res);
     if (!res.ok) {
-      throw new Error(data.error || "Could not start video generation.");
+      throw new Error(
+        typeof data.error === "string"
+          ? data.error
+          : "Could not start video generation."
+      );
     }
 
-    const project: VideoProject = data.project;
+    const project = data.project as VideoProject;
     const updatedConv: Conversation = {
       ...targetConv,
       activeVideoId: project.id,
@@ -400,25 +414,31 @@ export function ChatWorkspace() {
         }),
       });
 
-      const data = await chatRes.json();
+      const data = await safeReadJson(chatRes);
       if (!chatRes.ok) {
-        throw new Error(data.error || "Failed to get response.");
+        throw new Error(
+          typeof data.error === "string" ? data.error : "Failed to get response."
+        );
       }
 
       const assistantMsgId = `msg_${crypto.randomUUID().slice(0, 10)}`;
       const assistantMsg: ChatMessage = {
         id: assistantMsgId,
         role: "assistant",
-        content: data.reply,
+        content: String(data.reply || ""),
         createdAt: new Date().toISOString(),
-        detectedLanguage: data.detectedLanguage,
-        scriptPreview: data.scriptPreview,
+        detectedLanguage: data.detectedLanguage as ChatMessage["detectedLanguage"],
+        scriptPreview: data.scriptPreview as ScriptPreview | undefined,
       };
 
       const convWithAssistant: Conversation = {
         ...convWithUser,
-        detectedLanguage: data.detectedLanguage || convWithUser.detectedLanguage,
-        activeScript: data.scriptPreview || convWithUser.activeScript,
+        detectedLanguage:
+          (data.detectedLanguage as Conversation["detectedLanguage"]) ||
+          convWithUser.detectedLanguage,
+        activeScript:
+          (data.scriptPreview as ScriptPreview | undefined) ||
+          convWithUser.activeScript,
         messages: [...convWithUser.messages, assistantMsg],
         updatedAt: new Date().toISOString(),
       };
@@ -429,10 +449,15 @@ export function ChatWorkspace() {
       );
 
       if (data.action === "generate_video" && data.videoRequest) {
+        const vr = data.videoRequest as {
+          prompt: string;
+          providedScript?: string;
+          settings: VideoSettings;
+        };
         await triggerVideoGeneration(convWithAssistant, {
-          prompt: data.videoRequest.prompt,
-          providedScript: data.videoRequest.providedScript,
-          settings: data.videoRequest.settings,
+          prompt: vr.prompt,
+          providedScript: vr.providedScript,
+          settings: vr.settings,
           assistantMessageId: assistantMsgId,
         });
       }
@@ -484,7 +509,24 @@ export function ChatWorkspace() {
         assistantMessageId: msg.id,
       });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to start generation.");
+      const errMsg: ChatMessage = {
+        id: `msg_${crypto.randomUUID().slice(0, 10)}`,
+        role: "assistant",
+        content:
+          err instanceof Error
+            ? err.message
+            : "Failed to start generation. Please try again.",
+        createdAt: new Date().toISOString(),
+      };
+      const updatedConv: Conversation = {
+        ...activeConv,
+        messages: [...activeConv.messages, errMsg],
+        updatedAt: new Date().toISOString(),
+      };
+      persistConversations(
+        (prev) => prev.map((c) => (c.id === updatedConv.id ? updatedConv : c)),
+        updatedConv
+      );
     } finally {
       setSending(false);
     }
@@ -497,14 +539,15 @@ export function ChatWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "cancel" }),
       });
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (data.project && activeConv) {
+        const proj = data.project as VideoProject;
         const updatedConv: Conversation = {
           ...activeConv,
           updatedAt: new Date().toISOString(),
           messages: activeConv.messages.map((m) =>
             m.videoSnapshot?.id === videoId
-              ? { ...m, videoSnapshot: data.project }
+              ? { ...m, videoSnapshot: proj }
               : m
           ),
         };
@@ -525,12 +568,33 @@ export function ChatWorkspace() {
     );
     if (!targetMsg) return;
 
-    await triggerVideoGeneration(activeConv, {
-      prompt: video.prompt,
-      providedScript: video.fullScript || undefined,
-      settings: video.settings,
-      assistantMessageId: targetMsg.id,
-    });
+    try {
+      await triggerVideoGeneration(activeConv, {
+        prompt: video.prompt,
+        providedScript: video.fullScript || undefined,
+        settings: video.settings,
+        assistantMessageId: targetMsg.id,
+      });
+    } catch (err) {
+      const errMsg: ChatMessage = {
+        id: `msg_${crypto.randomUUID().slice(0, 10)}`,
+        role: "assistant",
+        content:
+          err instanceof Error
+            ? err.message
+            : "Could not regenerate video. Please try again.",
+        createdAt: new Date().toISOString(),
+      };
+      const updatedConv: Conversation = {
+        ...activeConv,
+        messages: [...activeConv.messages, errMsg],
+        updatedAt: new Date().toISOString(),
+      };
+      persistConversations(
+        (prev) => prev.map((c) => (c.id === updatedConv.id ? updatedConv : c)),
+        updatedConv
+      );
+    }
   };
 
   const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
