@@ -191,8 +191,38 @@ export async function runConversationalTurn(
     };
   }
 
-  // Handle download / help questions naturally using active video context
+  // Live progress / ETA questions while a video is rendering
   const low = text.toLowerCase();
+  if (
+    req.activeVideo &&
+    req.activeVideo.status !== "completed" &&
+    req.activeVideo.status !== "failed" &&
+    req.activeVideo.status !== "cancelled" &&
+    /\b(time|kitna|ktna|der|wait|stuck|progress|eta|remaining|kab|long)\b|(कितना|समय|देर|कब)/i.test(
+      low
+    )
+  ) {
+    const pct = Math.round(req.activeVideo.progress || 0);
+    const eta = req.activeVideo.etaSeconds;
+    const etaText =
+      typeof eta === "number" && eta > 0
+        ? eta < 60
+          ? `~${eta} seconds`
+          : `~${Math.ceil(eta / 60)} minute(s)`
+        : "a short moment";
+    return {
+      detectedLanguage: lang,
+      action: "chat",
+      reply: replyInLanguage(lang, {
+        en: `Your video is currently at **${pct}%** (${req.activeVideo.statusMessage}). Estimated time remaining: **${etaText}**.`,
+        hiDev: `आपका वीडियो अभी **${pct}%** पर है (${req.activeVideo.statusMessage})। अनुमानित समय: **${etaText}**।`,
+        hiRoman: `Aapka video abhi **${pct}%** par hai (${req.activeVideo.statusMessage}). Lagbhag **${etaText}** aur lagenge.`,
+        hinglish: `Aapka video abhi **${pct}%** complete hua hai (${req.activeVideo.statusMessage}). Est. remaining time: **${etaText}**.`,
+      }),
+    };
+  }
+
+  // Handle download / help questions naturally using active video context
   if (/\b(download|save)\b/i.test(low) && countWords(text) <= 10) {
     const hasVideo = Boolean(req.activeVideo?.videoUrl);
     return {

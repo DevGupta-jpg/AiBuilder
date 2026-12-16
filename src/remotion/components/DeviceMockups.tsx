@@ -574,7 +574,123 @@ export const MotionStage: React.FC<StageProps> = ({
     );
   }
 
-  // 8. CTA ENDCARD
+  // 8. QUOTE SPOTLIGHT CARD
+  if (scene.template === "quote_spotlight_card") {
+    const pop = spring({ frame: frame - 6, fps, config: { damping: 12 } });
+    return (
+      <div
+        style={{
+          width: isPortrait ? 760 : 720,
+          backgroundColor: "#111113",
+          color: "#FFFFFF",
+          borderRadius: 30,
+          padding: "42px 38px",
+          border: `3px solid ${accentColor}`,
+          boxShadow: "0 26px 65px rgba(0,0,0,0.34)",
+          transform: `translateY(${floatY}px) scale(${pop})`,
+          position: "relative",
+          textAlign: "center",
+        }}
+      >
+        <div
+          style={{
+            fontSize: 82,
+            fontWeight: 900,
+            color: accentColor,
+            lineHeight: 0.8,
+            marginBottom: 14,
+          }}
+        >
+          “
+        </div>
+        <div
+          style={{
+            fontSize: isPortrait ? 34 : 30,
+            fontWeight: 800,
+            lineHeight: 1.35,
+            fontFamily:
+              '"Noto Sans Devanagari", "Nirmala UI", "Inter", system-ui, sans-serif',
+          }}
+        >
+          {scene.uiSubtitle || scene.narration}
+        </div>
+        <div
+          style={{
+            marginTop: 22,
+            display: "inline-block",
+            backgroundColor: accentColor,
+            color: "#FFFFFF",
+            padding: "8px 22px",
+            borderRadius: 999,
+            fontSize: 15,
+            fontWeight: 800,
+            letterSpacing: "0.06em",
+          }}
+        >
+          {scene.badgeText || "KEY TAKEAWAY"}
+        </div>
+      </div>
+    );
+  }
+
+  // 9. SPLIT COMPARISON CARD (Old Way vs Smart Way)
+  if (scene.template === "split_comparison_card") {
+    const leftPop = spring({ frame: frame - 6, fps, config: { damping: 14 } });
+    const rightPop = spring({ frame: frame - 18, fps, config: { damping: 14 } });
+    const items = scene.uiItems || ["Common Myth", "Real Breakthrough"];
+    return (
+      <div
+        style={{
+          width: isPortrait ? 780 : 780,
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: 18,
+          transform: `translateY(${floatY}px)`,
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: "#FFFFFF",
+            borderRadius: 24,
+            padding: 26,
+            border: "2px solid #E5E7EB",
+            boxShadow: "0 18px 40px rgba(0,0,0,0.16)",
+            opacity: leftPop,
+            transform: `translateX(${interpolate(leftPop, [0, 1], [-26, 0])}px)`,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 900, color: "#EF4444", marginBottom: 10 }}>
+            ✕ BEFORE / MYTH
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: "#111111", lineHeight: 1.35 }}>
+            {items[0] || "Old Approach"}
+          </div>
+        </div>
+
+        <div
+          style={{
+            backgroundColor: "#111113",
+            color: "#FFFFFF",
+            borderRadius: 24,
+            padding: 26,
+            border: `2.5px solid ${accentColor}`,
+            boxShadow: "0 20px 45px rgba(0,0,0,0.28)",
+            opacity: rightPop,
+            transform: `translateX(${interpolate(rightPop, [0, 1], [26, 0])}px)`,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 900, color: accentColor, marginBottom: 10 }}>
+            ✓ REAL SUCCESS
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.35 }}>
+            {items[1] || scene.uiTitle || "Consistent Growth"}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 10. CTA ENDCARD
   if (scene.template === "cta_endcard") {
     const pop = spring({ frame: frame - 8, fps, config: { damping: 12 } });
     return (

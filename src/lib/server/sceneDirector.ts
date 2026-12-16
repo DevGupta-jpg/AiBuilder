@@ -38,7 +38,14 @@ function classifySentenceTemplate(
 ): MotionSceneTemplate {
   const low = narration.toLowerCase();
 
-  // Final CTA scene
+  // Final CTA or Wisdom Quote scene
+  if (
+    index === totalScenes - 1 &&
+    /\b(yaad|remember|seekhna|learning|quote|thought)\b|(याद|सीखना|बढ़ना)/i.test(low)
+  ) {
+    return "quote_spotlight_card";
+  }
+
   if (
     index === totalScenes - 1 &&
     /\b(start|visit|call|save|join|follow|today|aaj|shuru|banwaiye|contact|now)\b|(शुरू|आज|करें|कॉल)/i.test(
@@ -46,6 +53,15 @@ function classifySentenceTemplate(
     )
   ) {
     return "cta_endcard";
+  }
+
+  // Contrast / comparison sentences
+  if (
+    /\b(not just|instead|only|kaafi nahi|better|vs|asli|skills|experience)\b|(काफी नहीं|असली|सिर्फ|कौशल|स्किल्स)/i.test(
+      low
+    )
+  ) {
+    return "split_comparison_card";
   }
 
   // Search / discovery / ranking
@@ -171,6 +187,22 @@ function buildTemplateProps(
           "Daily Goal Completed",
         ],
       };
+    case "quote_spotlight_card":
+      return {
+        badgeText: "REMEMBER THIS",
+        uiTitle: shortLabel || "Key Insight",
+        uiSubtitle: narration,
+      };
+    case "split_comparison_card": {
+      const parts = narration.split(/[,،]|लेकिन|नहीं/i).map((p) => p.trim()).filter(Boolean);
+      return {
+        uiTitle: "WHAT ACTUALLY WORKS",
+        uiItems: [
+          parts[0]?.slice(0, 55) || "Ordinary Routine",
+          parts[1]?.slice(0, 55) || narration.slice(-55),
+        ],
+      };
+    }
     case "cta_endcard":
       return {
         uiTitle: "START TODAY",
@@ -230,7 +262,7 @@ export async function planMotionScenes(
                 parts: [
                   {
                     text: `Map each narrated video scene to the best animated motion-graphics template and short on-screen headline (same language as narration, concise 3-6 words).
-Allowed templates: phone_chat_pain, phone_search_rank, laptop_showcase, checklist_reveal, stat_rating_card, bar_chart_growth, notifications_stack, visual_kinetic_card, cta_endcard.
+Allowed templates: phone_chat_pain, phone_search_rank, laptop_showcase, checklist_reveal, stat_rating_card, bar_chart_growth, notifications_stack, quote_spotlight_card, split_comparison_card, visual_kinetic_card, cta_endcard.
 Return ONLY JSON array:
 [{ "template": "...", "headline": "...", "highlightWords": ["..."], "watermarkText": "ONEWORD", "uiTitle": "...", "uiItems": ["...", "..."] }]
 

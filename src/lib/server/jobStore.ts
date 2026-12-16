@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 import { FORMAT_OPTIONS, STRICT_MAX_DURATION_SEC, VideoProject, VideoScene } from "@/types/video";
 import { getAdminDb, getAdminStorage } from "@/lib/firebaseAdmin";
@@ -137,11 +138,18 @@ export async function runVideoPipeline(
     return true;
   };
 
+  const isLowMemory =
+    os.totalmem() < 1.5 * 1024 * 1024 * 1024 || Boolean(process.env.RENDER);
+  const fps = isLowMemory ? 24 : 30;
+  const startedAt = initialProject.startedAt || new Date().toISOString();
+
   try {
     // 1. Understanding your idea
     await update({
       status: "understanding_prompt",
       progress: 10,
+      startedAt,
+      etaSeconds: isLowMemory ? 75 : 35,
       statusMessage: "Understanding your idea and detecting language...",
     });
     if (await checkCancelled()) return;
@@ -219,11 +227,11 @@ export async function runVideoPipeline(
     await update({
       status: "generating_visuals",
       progress: 62,
+      etaSeconds: isLowMemory ? 60 : 28,
       statusMessage: "Designing kinetic typography, device mockups & scene visuals...",
       scenes: effectiveScenes,
       settings: effectiveSettings,
     });
-    const fps = 30;
     const motionPlan = await planMotionScenes(
       effectiveScenes,
       script.title,
@@ -273,12 +281,20 @@ export async function runVideoPipeline(
     });
 
     // 7. Rendering animated MP4 via Remotion + FFmpeg
+    const totalFrames = motionPlan.motionScenes.reduce(
+      (a, s) => a + s.durationInFrames,
+      0
+    );
     await update({
       status: "rendering_video",
-      progress: 88,
+      progress: 82,
+      renderedFrames: 0,
+      totalFrames,
+      etaSeconds: isLowMemory ? 55 : 22,
       statusMessage: `Rendering ${effectiveSettings.durationSec}s motion-graphics MP4...`,
     });
 
+    let lastProgressWrite = 0;
     let actualDurationSec: number;
     try {
       const remotionRes = await renderMotionVideoWithRemotion({
@@ -290,12 +306,33 @@ export async function runVideoPipeline(
         diagonalTickerText: motionPlan.diagonalTickerText,
         masterAudioPath,
         settings: effectiveSettings,
+        fps,
         workDir,
         outputMp4Path: publicOutPath,
+        onRenderProgress: ({ pct, renderedFrames, totalFrames: tf, etaSec }) => {
+          const now = Date.now();
+          if (now - lastProgressWrite < 1200 && pct < 98) return;
+          lastProgressWrite = now;
+          const mappedProgress = Math.min(99, 82 + Math.round((pct / 100) * 17));
+          void update({
+            status: "rendering_video",
+            progress: mappedProgress,
+            renderedFrames,
+            totalFrames: tf || totalFrames,
+            etaSeconds: Math.max(2, etaSec),
+            statusMessage: `Rendering frames (${renderedFrames}/${tf || totalFrames})...`,
+          });
+        },
       });
       actualDurationSec = remotionRes.actualDurationSec;
     } catch (remotionErr) {
-      console.warn("Remotion render failed, using FFmpeg fallback:", remotionErr);
+      console.warn("Remotion render failed, using fast FFmpeg fallback:", remotionErr);
+      await update({
+        status: "rendering_video",
+        progress: 90,
+        etaSeconds: 12,
+        statusMessage: "Using fast FFmpeg encoder to finalize your MP4...",
+      });
       while (fallbackImagesForLegacy.length < effectiveScenes.length) {
         const idx = fallbackImagesForLegacy.length;
         const imgPath = await generateSceneVisual(

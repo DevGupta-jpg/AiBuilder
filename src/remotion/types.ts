@@ -8,6 +8,8 @@ export type MotionSceneTemplate =
   | "stat_rating_card"
   | "bar_chart_growth"
   | "notifications_stack"
+  | "quote_spotlight_card"
+  | "split_comparison_card"
   | "visual_kinetic_card"
   | "cta_endcard";
 

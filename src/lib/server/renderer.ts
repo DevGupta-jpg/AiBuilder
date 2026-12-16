@@ -1,6 +1,7 @@
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
-import { execFile } from "child_process";
+import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 import {
   CaptionCue,
@@ -36,6 +37,75 @@ export async function probeDurationSec(filePath: string): Promise<number> {
   return Number.isFinite(parsed) ? Number(parsed.toFixed(2)) : 0;
 }
 
+export interface RemotionProgressUpdate {
+  pct: number;
+  renderedFrames: number;
+  totalFrames: number;
+  etaSec: number;
+}
+
+function runRemotionWorker(
+  scriptPath: string,
+  propsPath: string,
+  outputPath: string,
+  onProgress?: (info: RemotionProgressUpdate) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("node", [scriptPath, propsPath, outputPath], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stderrBuf = "";
+    let stdoutPartial = "";
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        child.kill("SIGKILL");
+        reject(new Error("Remotion render timed out; switching to fast FFmpeg renderer."));
+      }
+    }, 210_000);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdoutPartial += chunk.toString();
+      const lines = stdoutPartial.split(/\r?\n/);
+      stdoutPartial = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line.startsWith("REMOTION_PROGRESS:")) {
+          const [, pctStr, rfStr, tfStr, etaStr] = line.split(":");
+          const pct = Number(pctStr) || 0;
+          const renderedFrames = Number(rfStr) || 0;
+          const totalFrames = Number(tfStr) || 0;
+          const etaSec = Number(etaStr) || 0;
+          onProgress?.({ pct, renderedFrames, totalFrames, etaSec });
+        }
+      }
+    });
+
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderrBuf += chunk.toString();
+      if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000);
+    });
+
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      if (code === 0) resolve();
+      else reject(new Error(`Remotion worker exited (${code}): ${stderrBuf.slice(-400)}`));
+    });
+  });
+}
+
 export async function renderMotionVideoWithRemotion(params: {
   title: string;
   motionScenes: MotionSceneSpec[];
@@ -45,8 +115,10 @@ export async function renderMotionVideoWithRemotion(params: {
   diagonalTickerText: string;
   masterAudioPath: string;
   settings: VideoSettings;
+  fps?: number;
   workDir: string;
   outputMp4Path: string;
+  onRenderProgress?: (info: RemotionProgressUpdate) => void;
 }): Promise<{ actualDurationSec: number; engine: "remotion" | "ffmpeg-fallback" }> {
   const {
     title,
@@ -57,11 +129,12 @@ export async function renderMotionVideoWithRemotion(params: {
     diagonalTickerText,
     masterAudioPath,
     settings,
+    fps = 30,
     workDir,
     outputMp4Path,
+    onRenderProgress,
   } = params;
 
-  const fps = 30;
   const targetDuration = Math.min(STRICT_MAX_DURATION_SEC, Math.max(1, settings.durationSec));
   const { width, height } = getDimensions(settings.format);
   const totalFrames = Math.min(
@@ -69,7 +142,6 @@ export async function renderMotionVideoWithRemotion(params: {
     Math.max(fps, motionScenes.reduce((a, s) => a + s.durationInFrames, 0))
   );
 
-  // Convert any local scene image files into data URIs so Remotion Chromium loads them reliably
   const hydratedScenes: MotionSceneSpec[] = await Promise.all(
     motionScenes.map(async (sc) => {
       if (sc.imageSrc && !sc.imageSrc.startsWith("data:") && !sc.imageSrc.startsWith("http")) {
@@ -108,12 +180,8 @@ export async function renderMotionVideoWithRemotion(params: {
   await fs.writeFile(propsPath, JSON.stringify(props), "utf8");
 
   const scriptPath = path.resolve(process.cwd(), "scripts", "render-remotion.mjs");
-  await execFileAsync("node", [scriptPath, propsPath, silentVideoPath], {
-    timeout: 240_000,
-    maxBuffer: 10 * 1024 * 1024,
-  });
+  await runRemotionWorker(scriptPath, propsPath, silentVideoPath, onRenderProgress);
 
-  // Mux Remotion video + FFmpeg master audio (voiceover + ducked music + SFX) with strict -t <= 60s
   await execFileAsync("ffmpeg", [
     "-y",
     "-i",
@@ -150,7 +218,7 @@ export async function renderMotionVideoWithRemotion(params: {
   };
 }
 
-// Legacy FFmpeg fallback kept for resilience
+// Fast, low-RAM FFmpeg fallback (no heavy zoompan on low-CPU containers)
 export async function renderFinalMp4(params: {
   scenes: VideoScene[];
   sceneImagePaths: string[];
@@ -171,15 +239,17 @@ export async function renderFinalMp4(params: {
   } = params;
 
   const targetDuration = Math.min(STRICT_MAX_DURATION_SEC, Math.max(1, settings.durationSec));
-  const { width, height } = getDimensions(settings.format);
-  const fps = 30;
+  const rawDims = getDimensions(settings.format);
+  const isLowMemory =
+    os.totalmem() < 1.5 * 1024 * 1024 * 1024 || Boolean(process.env.RENDER);
+  const width = isLowMemory ? Math.round(rawDims.width * 0.6667) : rawDims.width;
+  const height = isLowMemory ? Math.round(rawDims.height * 0.6667) : rawDims.height;
 
   const clipPaths: string[] = [];
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
     const imgPath = sceneImagePaths[i];
     const clipPath = path.join(workDir, `clip-${i + 1}.mp4`);
-    const frames = Math.max(fps, Math.round(scene.durationSec * fps));
 
     await execFileAsync("ffmpeg", [
       "-y",
@@ -188,15 +258,15 @@ export async function renderFinalMp4(params: {
       "-i",
       imgPath,
       "-vf",
-      `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase,crop=${
-        width * 2
-      }:${height * 2},zoompan=z='min(zoom+0.0008,1.12)':d=${frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${width}x${height}:fps=${fps},format=yuv420p`,
+      `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},format=yuv420p`,
+      "-r",
+      "24",
       "-t",
       String(scene.durationSec),
       "-c:v",
       "libx264",
       "-preset",
-      "veryfast",
+      "ultrafast",
       "-pix_fmt",
       "yuv420p",
       clipPath,
@@ -246,9 +316,9 @@ export async function renderFinalMp4(params: {
     "-c:v",
     "libx264",
     "-preset",
-    "veryfast",
+    "ultrafast",
     "-crf",
-    "23",
+    "24",
     "-pix_fmt",
     "yuv420p",
     "-c:a",

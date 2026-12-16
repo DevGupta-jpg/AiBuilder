@@ -73,6 +73,10 @@ export interface VideoProject {
   status: GenerationStepKey;
   progress: number; // 0 to 100
   statusMessage: string;
+  startedAt?: string;
+  etaSeconds?: number;
+  renderedFrames?: number;
+  totalFrames?: number;
   errorMessage?: string;
   videoUrl?: string;
   videoStoragePath?: string;

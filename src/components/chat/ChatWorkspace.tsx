@@ -377,7 +377,13 @@ export function ChatWorkspace() {
 
     const convWithUser: Conversation = {
       ...baseConv,
-      title: isFirstMessage ? userMsg.content.slice(0, 48) : baseConv.title,
+      title: isFirstMessage
+        ? userMsg.content
+            .replace(/\*\*|__/g, "")
+            .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
+            .trim()
+            .slice(0, 48) || "New Video Chat"
+        : baseConv.title,
       messages: [...baseConv.messages, userMsg],
       updatedAt: new Date().toISOString(),
     };

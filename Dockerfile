@@ -33,12 +33,14 @@ RUN npm ci
 
 COPY . .
 
-# Pre-download Remotion headless shell & build Next.js app
+# Pre-download Remotion headless shell, pre-bundle composition, and build Next.js
 RUN npx remotion browser ensure || true
+RUN node scripts/prebundle-remotion.mjs || true
 RUN npm run build
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV NODE_OPTIONS="--max-old-space-size=384"
 EXPOSE 3000
 
 CMD ["npm", "run", "start"]

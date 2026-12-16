@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Play,
   Pause,
@@ -19,6 +19,7 @@ import {
   XCircle,
   ChevronDown,
   ChevronUp,
+  Clock,
 } from "lucide-react";
 import { GENERATION_STEPS, VideoProject } from "@/types/video";
 
@@ -40,12 +41,31 @@ export function VideoResultCard({
   const [muted, setMuted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showScenes, setShowScenes] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const currentIdx = GENERATION_STEPS.findIndex((s) => s.key === video.status);
   const isCompleted = video.status === "completed" && Boolean(video.videoUrl);
   const isFailed = video.status === "failed";
   const isCancelled = video.status === "cancelled";
   const isRunning = !isCompleted && !isFailed && !isCancelled;
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const startMs = new Date(video.startedAt || video.createdAt).getTime();
+    const updateElapsed = () => {
+      const diff = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+      setElapsedSec(diff);
+    };
+    updateElapsed();
+    const timer = setInterval(updateElapsed, 1000);
+    return () => clearInterval(timer);
+  }, [isRunning, video.startedAt, video.createdAt]);
+
+  const formatTimer = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${mins}:${String(rem).padStart(2, "0")}`;
+  };
 
   const togglePlay = () => {
     const el = videoRef.current;
@@ -119,6 +139,18 @@ export function VideoResultCard({
                 </button>
               )}
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] px-2.5 py-1.5 rounded-lg bg-[var(--bg-subtle)]">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Clock className="w-3 h-3 text-[var(--accent)]" />
+              Elapsed: <strong className="text-[var(--text-main)]">{formatTimer(elapsedSec)}</strong>
+            </span>
+            <span className="tabular-nums">
+              {typeof video.etaSeconds === "number" && video.etaSeconds > 0
+                ? `Est. remaining: ~${video.etaSeconds < 60 ? `${video.etaSeconds}s` : `${Math.ceil(video.etaSeconds / 60)}m`}`
+                : "Estimating remaining time..."}
+            </span>
           </div>
 
           <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
