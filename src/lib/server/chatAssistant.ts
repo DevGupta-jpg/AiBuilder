@@ -348,6 +348,7 @@ Return ONLY valid JSON:
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(6500),
           body: JSON.stringify({
             contents: [
               {

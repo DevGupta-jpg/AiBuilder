@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { runConversationalTurn } from "@/lib/server/chatAssistant";
 import { z } from "zod";
 
+export const maxDuration = 60;
+
 const ChatRequestSchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty.").max(4000),
   history: z.array(z.any()).default([]),

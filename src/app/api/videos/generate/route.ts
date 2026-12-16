@@ -10,6 +10,8 @@ import { VideoProject } from "@/types/video";
 import { detectLanguage, estimateSpeechDurationSec } from "@/lib/languageDetect";
 import { z } from "zod";
 
+export const maxDuration = 60;
+
 const ExtendedGenerateSchema = GenerateVideoRequestSchema.extend({
   providedScript: z.string().max(4000).optional(),
   conversationId: z.string().optional(),
