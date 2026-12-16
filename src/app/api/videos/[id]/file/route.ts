@@ -14,6 +14,12 @@ export async function GET(
     return NextResponse.json({ error: "Invalid video ID." }, { status: 400 });
   }
 
+  const workerUrl = process.env.VIDEO_WORKER_URL?.replace(/\/$/, "");
+  if (workerUrl) {
+    const dl = req.nextUrl.searchParams.get("download") === "1" ? "?download=1" : "";
+    return NextResponse.redirect(`${workerUrl}/api/videos/${safeId}/file${dl}`);
+  }
+
   const filePath = getRenderOutputPath(safeId);
 
   let stat;

@@ -1,0 +1,7 @@
+node_modules
+.next
+.tmp_renders
+.backup_dashboard
+public/renders
+.env.local
+.git

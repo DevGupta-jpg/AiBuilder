@@ -34,7 +34,7 @@ function isJobCancelled(id: string): boolean {
 
 export async function saveProjectRecord(project: VideoProject): Promise<void> {
   jobsMap.set(project.id, project);
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       await db.collection("videos").doc(project.id).set(project, { merge: true });
@@ -48,7 +48,7 @@ export async function getProjectRecord(id: string): Promise<VideoProject | null>
   const mem = jobsMap.get(id);
   if (mem) return mem;
 
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       const snap = await db.collection("videos").doc(id).get();
@@ -69,7 +69,7 @@ async function maybeUploadToFirebaseStorage(
   userId: string,
   videoId: string
 ): Promise<{ url?: string; storagePath?: string }> {
-  const storage = getAdminStorage();
+  const storage = await getAdminStorage();
   if (!storage) return {};
 
   try {

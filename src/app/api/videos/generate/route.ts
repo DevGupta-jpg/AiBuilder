@@ -31,6 +31,19 @@ export async function POST(req: NextRequest) {
     }
 
     const { prompt, providedScript, settings, userId, conversationId } = parsed.data;
+
+    // Optional remote Docker worker forwarding (e.g. when frontend is hosted on Vercel)
+    const workerUrl = process.env.VIDEO_WORKER_URL?.replace(/\/$/, "");
+    if (workerUrl) {
+      const forwardRes = await fetch(`${workerUrl}/api/videos/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, providedScript, settings, userId, conversationId }),
+      });
+      const forwardData = await forwardRes.json().catch(() => ({}));
+      return NextResponse.json(forwardData, { status: forwardRes.status });
+    }
+
     const ip = req.headers.get("x-forwarded-for") || "local";
     const rateError = checkDuplicateOrRateLimit(`${ip}:${prompt.slice(0, 40)}`);
     if (rateError) {

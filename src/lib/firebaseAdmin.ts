@@ -1,7 +1,6 @@
-import { cert, getApps, initializeApp, App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
+import type { App } from "firebase-admin/app";
+import type { Firestore } from "firebase-admin/firestore";
+import type { Storage } from "firebase-admin/storage";
 
 export function isFirebaseAdminConfigured(): boolean {
   return Boolean(
@@ -13,16 +12,17 @@ export function isFirebaseAdminConfigured(): boolean {
 
 let cachedAdminApp: App | null = null;
 
-export function getAdminApp(): App | null {
+export async function getAdminApp(): Promise<App | null> {
   if (!isFirebaseAdminConfigured()) return null;
   if (cachedAdminApp) return cachedAdminApp;
 
-  if (getApps().length > 0) {
-    cachedAdminApp = getApps()[0];
-    return cachedAdminApp;
-  }
-
   try {
+    const { cert, getApps, initializeApp } = await import("firebase-admin/app");
+    if (getApps().length > 0) {
+      cachedAdminApp = getApps()[0];
+      return cachedAdminApp;
+    }
+
     const rawKey = process.env.FIREBASE_PRIVATE_KEY!.trim().replace(/^"|"$/g, "");
     const privateKey = rawKey.replace(/\\n/g, "\n");
     cachedAdminApp = initializeApp({
@@ -39,17 +39,24 @@ export function getAdminApp(): App | null {
   }
 }
 
-export function getAdminAuth() {
-  const app = getAdminApp();
-  return app ? getAuth(app) : null;
+export async function getAdminDb(): Promise<Firestore | null> {
+  try {
+    const app = await getAdminApp();
+    if (!app) return null;
+    const { getFirestore } = await import("firebase-admin/firestore");
+    return getFirestore(app);
+  } catch {
+    return null;
+  }
 }
 
-export function getAdminDb() {
-  const app = getAdminApp();
-  return app ? getFirestore(app) : null;
-}
-
-export function getAdminStorage() {
-  const app = getAdminApp();
-  return app ? getStorage(app) : null;
+export async function getAdminStorage(): Promise<Storage | null> {
+  try {
+    const app = await getAdminApp();
+    if (!app) return null;
+    const { getStorage } = await import("firebase-admin/storage");
+    return getStorage(app);
+  } catch {
+    return null;
+  }
 }

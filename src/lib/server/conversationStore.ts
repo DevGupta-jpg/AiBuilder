@@ -10,7 +10,7 @@ globalForConvs.__aiVideoConversations = convMap;
 
 export async function saveConversationRecord(conv: Conversation): Promise<void> {
   convMap.set(conv.id, conv);
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       await db.collection("conversations").doc(conv.id).set(conv, { merge: true });
@@ -21,7 +21,7 @@ export async function saveConversationRecord(conv: Conversation): Promise<void> 
 }
 
 export async function listConversationRecords(userId: string): Promise<Conversation[]> {
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       const snap = await db
@@ -49,7 +49,7 @@ export async function getConversationRecord(id: string): Promise<Conversation | 
   const mem = convMap.get(id);
   if (mem) return mem;
 
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       const doc = await db.collection("conversations").doc(id).get();
@@ -67,7 +67,7 @@ export async function getConversationRecord(id: string): Promise<Conversation | 
 
 export async function deleteConversationRecord(id: string): Promise<void> {
   convMap.delete(id);
-  const db = getAdminDb();
+  const db = await getAdminDb();
   if (db) {
     try {
       await db.collection("conversations").doc(id).delete();

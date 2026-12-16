@@ -7,6 +7,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const workerUrl = process.env.VIDEO_WORKER_URL?.replace(/\/$/, "");
+  if (workerUrl) {
+    const r = await fetch(`${workerUrl}/api/videos/${encodeURIComponent(id)}`);
+    const d = await r.json().catch(() => ({}));
+    return NextResponse.json(d, { status: r.status });
+  }
   const project = await getProjectRecord(id);
   if (!project) {
     return NextResponse.json({ error: "Video project not found." }, { status: 404 });
