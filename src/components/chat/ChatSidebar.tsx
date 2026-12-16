@@ -14,6 +14,7 @@ import { Conversation } from "@/types/chat";
 
 interface ChatSidebarProps {
   open: boolean;
+  variant?: "desktop" | "mobile";
   onCloseMobile: () => void;
   onToggleCollapse: () => void;
   conversations: Conversation[];
@@ -28,6 +29,7 @@ interface ChatSidebarProps {
 
 export function ChatSidebar({
   open,
+  variant = "desktop",
   onCloseMobile,
   onToggleCollapse,
   conversations,
@@ -173,20 +175,18 @@ export function ChatSidebar({
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:block shrink-0 h-full">{sidebarContent}</aside>
-
-      {/* Mobile Slide-Over Sidebar */}
+  if (variant === "mobile") {
+    return (
       <div
         className="md:hidden fixed inset-0 z-50 bg-black/40 flex"
         onClick={onCloseMobile}
       >
-        <div className="h-full" onClick={(e) => e.stopPropagation()}>
+        <div className="h-[100dvh]" onClick={(e) => e.stopPropagation()}>
           {sidebarContent}
         </div>
       </div>
-    </>
-  );
+    );
+  }
+
+  return <aside className="hidden md:block shrink-0 h-full">{sidebarContent}</aside>;
 }

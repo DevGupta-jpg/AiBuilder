@@ -558,7 +558,7 @@ export function ChatWorkspace() {
 
   if (!hydrated) {
     return (
-      <div className="h-screen w-screen bg-[var(--bg-main)] text-[var(--text-main)] flex items-center justify-center">
+      <div className="h-[100dvh] w-full bg-[var(--bg-main)] text-[var(--text-main)] flex items-center justify-center">
         <div className="w-7 h-7 rounded-lg bg-[#F97316] text-white flex items-center justify-center font-semibold text-xs">
           AI
         </div>
@@ -567,10 +567,11 @@ export function ChatWorkspace() {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-main)] text-[var(--text-main)]">
+    <div className="h-[100dvh] w-full overflow-hidden flex bg-[var(--bg-main)] text-[var(--text-main)]">
       {/* Desktop Sidebar */}
       <ChatSidebar
         open={sidebarOpen}
+        variant="desktop"
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onToggleCollapse={() => setSidebarOpen(false)}
         conversations={conversations}
@@ -587,6 +588,7 @@ export function ChatWorkspace() {
       {mobileSidebarOpen && (
         <ChatSidebar
           open={true}
+          variant="mobile"
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onToggleCollapse={() => setMobileSidebarOpen(false)}
           conversations={conversations}
@@ -603,16 +605,13 @@ export function ChatWorkspace() {
       {/* Main Chat Column */}
       <div className="flex-1 flex flex-col min-w-0 h-full">
         {/* Minimal Top Header */}
-        <header className="h-14 px-3 sm:px-5 border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0 bg-[var(--bg-main)]">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="h-14 px-3 sm:px-5 border-b border-[var(--border-color)] flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-main)]">
+          <div className="flex items-center gap-2 min-w-0">
             {!sidebarOpen && (
               <button
                 type="button"
-                onClick={() => {
-                  if (window.innerWidth < 768) setMobileSidebarOpen(true);
-                  else setSidebarOpen(true);
-                }}
-                className="p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] cursor-pointer"
+                onClick={() => setSidebarOpen(true)}
+                className="hidden md:inline-flex p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] cursor-pointer"
                 aria-label="Open sidebar"
               >
                 <PanelLeftOpen className="w-4 h-4" />
@@ -621,17 +620,19 @@ export function ChatWorkspace() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              className="md:hidden p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
               aria-label="Open menu"
             >
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              {!sidebarOpen && (
-                <div className="w-6 h-6 rounded-md bg-[var(--accent)] text-white flex items-center justify-center font-semibold text-[11px] shrink-0">
-                  AI
-                </div>
-              )}
+              <div
+                className={`w-6 h-6 rounded-md bg-[var(--accent)] text-white flex items-center justify-center font-semibold text-[11px] shrink-0 ${
+                  sidebarOpen ? "md:hidden" : ""
+                }`}
+              >
+                AI
+              </div>
               <span className="text-sm font-medium truncate">
                 {activeConv ? activeConv.title : "AI Video Studio"}
               </span>
@@ -671,36 +672,36 @@ export function ChatWorkspace() {
         </header>
 
         {/* Scrollable Chat Thread */}
-        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
-          <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 py-4 sm:py-6">
+          <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
             {!activeConv || activeConv.messages.length === 0 ? (
               /* Welcome Screen */
-              <div className="pt-8 sm:pt-16 pb-8 text-center space-y-6">
-                <div className="w-12 h-12 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center mx-auto">
-                  <Film className="w-6 h-6" />
+              <div className="pt-3 sm:pt-14 pb-4 sm:pb-8 text-center space-y-4 sm:space-y-6">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center mx-auto">
+                  <Film className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <div className="space-y-2">
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+                <div className="space-y-1.5 sm:space-y-2 px-1">
+                  <h1 className="text-xl sm:text-3xl font-semibold tracking-tight">
                     What video shall we create?
                   </h1>
-                  <p className="text-sm text-[var(--text-muted)] max-w-lg mx-auto">
+                  <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-lg mx-auto">
                     Chat naturally in Hindi, Hinglish, or English—or paste your own script.
                     Videos automatically match your script&apos;s language and duration (up to 60s).
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto text-left">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 max-w-2xl mx-auto text-left">
                   {STARTER_CHIPS.map((chip) => (
                     <button
                       key={chip.label}
                       type="button"
                       onClick={() => setInput(chip.text)}
-                      className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                      className="p-3 sm:p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
                     >
                       <p className="text-xs font-semibold text-[var(--accent)]">
                         {chip.label}
                       </p>
-                      <p className="text-xs text-[var(--text-muted)] mt-1 line-clamp-2">
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-2">
                         {chip.text}
                       </p>
                     </button>
@@ -812,7 +813,7 @@ export function ChatWorkspace() {
         </div>
 
         {/* Fixed Bottom ChatGPT-Style Composer */}
-        <div className="px-3 sm:px-6 pb-4 pt-2 bg-[var(--bg-main)] shrink-0">
+        <div className="px-3 sm:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--bg-main)] shrink-0 border-t border-[var(--border-color)] sm:border-t-0">
           <div className="max-w-3xl mx-auto">
             {attachment && (
               <div className="mb-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] text-xs">
@@ -828,22 +829,22 @@ export function ChatWorkspace() {
               </div>
             )}
 
-            <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 focus-within:border-[var(--accent)] transition-colors">
+            <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2 sm:p-2.5 focus-within:border-[var(--accent)] transition-colors">
               <textarea
                 ref={textareaRef}
-                rows={2}
+                rows={1}
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
                   e.target.style.height = "auto";
-                  e.target.style.height = `${Math.min(180, e.target.scrollHeight)}px`;
+                  e.target.style.height = `${Math.min(160, e.target.scrollHeight)}px`;
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Describe your video or paste your script..."
-                className="w-full resize-none bg-transparent px-2 py-1 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none max-h-[180px]"
+                className="w-full resize-none bg-transparent px-2 py-1.5 text-base sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none max-h-[160px]"
               />
 
-              <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
+              <div className="flex items-center justify-between gap-2 pt-1 px-0.5">
                 <div className="flex items-center gap-1.5">
                   <input
                     ref={fileInputRef}
@@ -855,7 +856,7 @@ export function ChatWorkspace() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-2 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                     title="Attach script (.txt, .md, .srt)"
                     aria-label="Attach script file"
                   >
@@ -868,9 +869,10 @@ export function ChatWorkspace() {
                     type="button"
                     disabled={sending || (!input.trim() && !attachment)}
                     onClick={() => void sendMessage(input, { forceGenerateVideo: true })}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-color)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-color)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span className="sm:hidden">Video</span>
                     <span className="hidden sm:inline">Generate Video</span>
                   </button>
 
@@ -878,7 +880,7 @@ export function ChatWorkspace() {
                     type="button"
                     disabled={sending || (!input.trim() && !attachment)}
                     onClick={() => void sendMessage(input)}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white transition-colors cursor-pointer"
                     aria-label="Send message"
                     title="Send"
                   >
